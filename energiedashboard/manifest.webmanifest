@@ -1,6 +1,6 @@
 ﻿{
-  "name": "Energie thuis",
-  "short_name": "Energie",
+  "name": "Home energy",
+  "short_name": "Energy",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#0a0c0f",
