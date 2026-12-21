@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Energie thuis</title>
+<meta name="theme-color" content="#0a0c0f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Energie">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0a0c0f;--card:#12151a;--card2:#171b21;--line:#1f242b;--ink:#e9ecef;--mut:#8a929c;--dim:#5b626b;--g:#3ddc84;--o:#ffb020;--r:#ff5c5c;--b:#5cc8ff;--c:var(--mut);--pad:clamp(12px,1.6vw,22px)}
+*{box-sizing:border-box;min-width:0}
+html{background:var(--bg)}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;padding:max(var(--pad),env(safe-area-inset-top)) max(var(--pad),env(safe-area-inset-right)) max(var(--pad),env(safe-area-inset-bottom)) max(var(--pad),env(safe-area-inset-left));transition:filter 2s;-webkit-tap-highlight-color:transparent;overflow-x:clip}
+body.night{filter:brightness(.5)}
+.num,.big,.mid,#clock{font-family:"Barlow Semi Condensed",Barlow,sans-serif;font-variant-numeric:tabular-nums}
+header{display:flex;align-items:baseline;gap:6px 18px;flex-wrap:wrap;margin-bottom:var(--pad)}
+#clock{font-weight:600;font-size:clamp(34px,4.4vw,52px);line-height:1}
+#date{color:var(--mut);font-size:19px}
+#status{margin-left:auto;color:var(--dim);font-size:14px}
+#status.err{color:var(--o)}
+button{font:500 16px Barlow,sans-serif;color:var(--ink);background:var(--card2);border:1px solid var(--line);border-radius:12px;min-height:44px;padding:0 16px;cursor:pointer}
+button:active{background:var(--line)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--b);outline-offset:2px}
+#neg{display:flex;gap:14px;align-items:center;background:#0f2a36;border:1px solid #1d5168;color:#d7f2ff;border-radius:16px;padding:14px var(--pad);margin-bottom:var(--pad);font-size:18px}
+#neg b{color:var(--b);font-size:22px}
+#neg[hidden]{display:none}
+main{display:grid;gap:var(--pad);grid-template-columns:repeat(3,minmax(0,1fr))}
+section{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:var(--pad)}
+h2{font:600 15px/1.2 Barlow,sans-serif;color:var(--mut);margin:0 0 8px}
+#now{grid-column:1;background:color-mix(in srgb,var(--c) 9%,var(--card));border-color:color-mix(in srgb,var(--c) 30%,var(--line));display:flex;flex-direction:column}
+#chartcard{grid-column:2 / 4;display:flex;flex-direction:column}
+.big{font-weight:700;font-size:clamp(64px,8.6vw,118px);line-height:.95;color:var(--c);letter-spacing:-.01em}
+.big small,.mid small{font:500 20px Barlow,sans-serif;color:var(--mut);letter-spacing:0}
+.big{white-space:nowrap}.big small{display:block;margin-top:6px}
+.mid{font-weight:600;font-size:clamp(36px,4vw,52px);line-height:1}
+.tag{display:inline-block;margin:12px 0 6px;padding:4px 12px;border-radius:99px;font-weight:600;font-size:17px;color:var(--bg);background:var(--c)}
+.mut{color:var(--mut)}
+.small{font-size:14px;color:var(--dim)}
+#now hr{border:0;border-top:1px solid var(--line);margin:auto 0 14px;padding-top:14px;width:100%}
+#chart{width:100%;flex:1;min-height:clamp(220px,40vh,400px);display:block}
+#chart text{font:500 13px Barlow,sans-serif;fill:var(--mut)}
+#chart .ax{stroke:var(--line)}
+#chart .zero{stroke:#3a414b}
+#chart .lg{fill:var(--g)}#chart .lo{fill:var(--o)}#chart .lr{fill:var(--r)}#chart .lb{fill:var(--b)}
+#chart .past{opacity:.28}
+#chart .cur{stroke:var(--ink);stroke-width:2}
+#chart .lbl{font-weight:600;fill:var(--ink);font-size:15px}
+#chart .day{font-weight:600;fill:var(--ink)}
+.legend{display:flex;gap:6px 18px;flex-wrap:wrap;font-size:14px;color:var(--mut);margin-top:8px}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.rows{display:grid;gap:2px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:baseline;padding:9px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.row .k{color:var(--mut);font-size:15px}
+.row .t{font:600 22px/1.15 "Barlow Semi Condensed",sans-serif}
+.row .v{font:600 22px/1.15 "Barlow Semi Condensed",sans-serif;text-align:right;font-variant-numeric:tabular-nums}
+.row .s{grid-column:1 / -1;font-size:14px;color:var(--dim)}
+.cg{color:var(--g)}.co{color:var(--o)}.cr{color:var(--r)}.cb{color:var(--b)}
+.daygrid{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);gap:0 14px;align-items:baseline}
+.daygrid>div{padding:9px 0;border-bottom:1px solid var(--line)}
+.daygrid .h{color:var(--mut);font-size:14px;padding-top:0}
+.daygrid .k{color:var(--mut);font-size:15px}
+.daygrid .v{font:600 22px/1.15 "Barlow Semi Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.daygrid .v small{display:block;font:400 14px Barlow,sans-serif;color:var(--dim)}
+.cost{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:2px 14px;align-items:baseline}
+.cost>div{padding:8px 0;border-bottom:1px solid var(--line)}
+.cost .h{font-size:14px;color:var(--mut);padding-top:0;text-align:right}
+.cost .h:first-child{text-align:left}
+.cost .n{font-size:17px}
+.cost .n small{display:block;color:var(--dim);font-size:13px}
+.cost .v{font:600 21px "Barlow Semi Condensed",sans-serif;text-align:right;font-variant-numeric:tabular-nums}
+footer{display:flex;gap:10px 18px;flex-wrap:wrap;align-items:center;margin-top:var(--pad);color:var(--dim);font-size:14px}
+footer .sp{margin-left:auto;display:flex;gap:10px}
+dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:22px;padding:0;width:min(760px,94vw);max-height:90vh}
+dialog::backdrop{background:rgba(0,0,0,.7)}
+dialog form{padding:22px;overflow:auto;max-height:90vh}
+dialog h3{font:600 24px "Barlow Semi Condensed",sans-serif;margin:0 0 4px}
+dialog h4{font:600 16px Barlow,sans-serif;color:var(--mut);margin:22px 0 8px}
+.seg{display:flex;gap:8px;flex-wrap:wrap}
+.seg label{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:var(--card2)}
+.seg input{width:20px;height:20px;accent-color:var(--g)}
+.tt{width:100%;border-collapse:collapse;font-size:15px}
+.tt th{text-align:left;color:var(--mut);font-weight:500;padding:6px 6px 6px 0}
+.tt td{padding:4px 6px 4px 0}
+.tt input,.dv input{width:100%;font:16px Barlow,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;min-height:42px;padding:0 10px;font-variant-numeric:tabular-nums}
+.dv{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);gap:8px}
+.dv .h{color:var(--mut);font-size:14px}
+.acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}
+.acts .pri{background:var(--g);color:#06210f;border-color:var(--g);font-weight:600}
+@media(max-width:980px){main{grid-template-columns:repeat(2,minmax(0,1fr))}#now,#chartcard,#costs{grid-column:1 / -1}}
+@media(max-width:620px){main{grid-template-columns:minmax(0,1fr)}.big{font-size:72px}.dv{grid-template-columns:minmax(0,1fr) 70px 70px}}
+@media(prefers-reduced-motion:reduce){body{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <div id="clock">--:--</div>
+  <div id="date"></div>
+  <div id="status">Prijzen laden…</div>
+</header>
+
+<div id="neg" hidden></div>
+
+<main>
+  <section id="now">
+    <h2 id="nowLabel">Stroom nu</h2>
+    <div class="big"><span id="nowPrice">–</span><small>per kWh</small></div>
+    <div><span class="tag" id="nowTag">…</span></div>
+    <div id="nextHour" class="mut"></div>
+    <hr>
+    <h2>Gas vandaag</h2>
+    <div class="mid"><span id="gasPrice">–</span><small> /m³</small></div>
+    <div id="gasNote" class="small"></div>
+  </section>
+
+  <section id="chartcard">
+    <h2 id="chartTitle">Stroomprijs per uur</h2>
+    <svg id="chart" role="img" aria-label="Stroomprijs per uur voor vandaag en morgen"></svg>
+    <div class="legend">
+      <span><i style="background:var(--g)"></i>Goedkoop (laagste derde van de dag)</span>
+      <span><i style="background:var(--o)"></i>Gemiddeld</span>
+      <span><i style="background:var(--r)"></i>Duur (hoogste derde)</span>
+      <span><i style="background:var(--b)"></i>Negatieve beursprijs</span>
+    </div>
+  </section>
+
+  <section id="best">
+    <h2>Beste momenten</h2>
+    <div class="rows" id="bestRows"></div>
+  </section>
+
+  <section id="day">
+    <h2>Overzicht van de dag</h2>
+    <div class="daygrid" id="dayGrid"></div>
+  </section>
+
+  <section id="costs">
+    <h2>Wat kost het?</h2>
+    <div class="cost" id="costGrid"></div>
+  </section>
+</main>
+
+<footer>
+  <span id="fixed"></span>
+  <span class="sp">
+    <button type="button" id="wakeBtn" hidden>Scherm aan houden</button>
+    <button type="button" id="setBtn">Instellingen</button>
+  </span>
+</footer>
+
+<dialog id="dlg"><form id="setForm" method="dialog"></form></dialog>
+
+<script>
+{
+const KEY = 'ed.settings.v1', CKEY = 'ed.cache.v1', H = 3600e3;
+const DEF = {
+  mode: 'all',
+  night: true,
+  voorschot: 0,
+  btw: 21,
+  periods: [
+    {from: '2026-01-01', label: 'Nu (2026)', inkS: 0.01682, inkG: 0.06413, ebS: 0.11085, ebG: 0.72680, vastS: 5.99, vastG: 5.99, netS: 39.65, netG: 22.20, verm: 628.96},
+    {from: '2027-01-01', label: 'Vanaf 1 jan 2027', inkS: 0.01790, inkG: 0.07400, ebS: 0.10650, ebG: 0.74570, vastS: 6.99, vastG: 6.99, netS: 39.65, netG: 22.20, verm: 628.96}
+  ],
+  devices: [
+    {n: 'Wasmachine', kwh: 1.0, h: 2},
+    {n: 'Vaatwasser', kwh: 1.1, h: 2},
+    {n: 'Oven, 1 uur', kwh: 1.5, h: 1},
+    {n: 'Droger', kwh: 2.5, h: 2}
+  ]
+};
+const FIELDS = [
+  ['inkS', 'Inkoopvergoeding stroom', '€/kWh', 5],
+  ['inkG', 'Inkoopvergoeding gas', '€/m³', 5],
+  ['ebS', 'Energiebelasting stroom', '€/kWh', 5],
+  ['ebG', 'Energiebelasting gas', '€/m³', 5],
+  ['vastS', 'Vaste leveringskosten stroom', '€/maand', 2],
+  ['vastG', 'Vaste leveringskosten gas', '€/maand', 2],
+  ['netS', 'Netbeheer stroom', '€/maand', 2],
+  ['netG', 'Netbeheer gas', '€/maand', 2],
+  ['verm', 'Vermindering energiebelasting', '€/jaar', 2]
+];
+const LV = {g: 'Goedkoop', o: 'Gemiddeld', r: 'Duur', b: 'Negatief'};
+
+const $ = id => document.getElementById(id);
+const clone = o => JSON.parse(JSON.stringify(o));
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const pad = n => String(n).padStart(2, '0');
+const hh = d => pad(d.getHours()) + ':00';
+const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const sod = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+const sameDay = (a, b) => ymd(a) === ymd(b);
+const eur = (v, d = 3) => (v < 0 ? '−€ ' : '€ ') + Math.abs(v).toFixed(d).replace('.', ',');
+const num = (v, d) => (+v).toFixed(d).replace('.', ',');
+const parse = s => { const v = parseFloat(String(s).replace(/\s/g, '').replace(',', '.')); return isFinite(v) ? v : null; };
+const dayWord = d => { const n = new Date(); return sameDay(d, n) ? 'vandaag' : sameDay(d, addDays(n, 1)) ? 'morgen' : d.toLocaleDateString('nl-NL', {weekday: 'long'}); };
+
+function loadSettings() {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if (s && Array.isArray(s.periods)) return Object.assign(clone(DEF), s);
+  } catch (e) {}
+  return clone(DEF);
+}
+function saveSettings() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+let S = loadSettings();
+
+let D = {e: [], g: [], at: 0};
+try {
+  const c = JSON.parse(localStorage.getItem(CKEY));
+  if (c && c.e) D = {e: c.e.map(x => ({t: new Date(x.t), p: x.p})), g: c.g.map(x => ({t: new Date(x.t), p: x.p})), at: c.at};
+} catch (e) {}
+let failed = false, busy = false, lastTry = 0;
+
+const period = d => { const k = ymd(d); let p = S.periods[0]; for (const q of S.periods) if (q.from <= k) p = q; return p; };
+const vat = () => 1 + S.btw / 100;
+const allE = s => { const p = period(s.t); return s.p * vat() + p.inkS + p.ebS; };
+const allG = s => { const p = period(s.t); return s.p * vat() + p.inkG + p.ebG; };
+const showE = s => S.mode === 'all' ? allE(s) : s.p;
+const showG = s => S.mode === 'all' ? allG(s) : s.p;
+const hourStart = () => { const n = new Date(); n.setMinutes(0, 0, 0); return n; };
+const slotAt = (arr, t) => arr.find(s => s.t <= t && t < +s.t + H);
+
+async function series(type, from, till) {
+  const u = 'https://api.energyzero.nl/v1/energyprices?fromDate=' + from.toISOString() + '&tillDate=' + till.toISOString() + '&interval=4&usageType=' + type + '&inclBtw=false';
+  const r = await fetch(u, {cache: 'no-store'});
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const j = await r.json();
+  return (j.Prices || []).map(x => ({t: new Date(x.readingDate), p: +x.price})).filter(x => isFinite(x.p)).sort((a, b) => a.t - b.t);
+}
+
+async function refresh() {
+  if (busy) return;
+  busy = true; lastTry = Date.now();
+  try {
+    const a = sod(new Date()), b = new Date(+addDays(a, 2) - 1);
+    const [e, g] = await Promise.all([series(1, a, b), series(3, addDays(a, -1), b)]);
+    if (!e.length) throw new Error('leeg');
+    D = {e, g, at: Date.now()};
+    failed = false;
+    try { localStorage.setItem(CKEY, JSON.stringify({e: e.map(x => ({t: +x.t, p: x.p})), g: g.map(x => ({t: +x.t, p: x.p})), at: D.at})); } catch (er) {}
+  } catch (er) {
+    failed = true;
+  }
+  busy = false;
+  render();
+}
+
+function levelsFor(day) {
+  const v = D.e.filter(s => sameDay(s.t, day)).map(allE).sort((a, b) => a - b);
+  if (!v.length) return null;
+  const n = v.length;
+  return [v[Math.floor((n - 1) / 3)], v[Math.ceil(2 * (n - 1) / 3)]];
+}
+const LCACHE = {};
+function level(s) {
+  if (s.p < 0) return 'b';
+  const k = ymd(s.t);
+  const q = LCACHE[k] || (LCACHE[k] = levelsFor(s.t));
+  if (!q) return 'o';
+  const v = allE(s);
+  return v <= q[0] ? 'g' : v >= q[1] ? 'r' : 'o';
+}
+
+function future() { const h = hourStart(); return D.e.filter(s => s.t >= h); }
+function block(n, worst) {
+  const f = future();
+  let best = null;
+  for (let i = 0; i + n <= f.length; i++) {
+    if (+f[i + n - 1].t - +f[i].t !== (n - 1) * H) continue;
+    let sum = 0;
+    for (let k = 0; k < n; k++) sum += allE(f[i + k]);
+    const avg = sum / n;
+    if (!best || (worst ? avg > best.avg : avg < best.avg)) best = {start: f[i].t, end: new Date(+f[i + n - 1].t + H), avg, first: f[i]};
+  }
+  return best;
+}
+function fromNow(n) {
+  const f = future().slice(0, n);
+  if (!f.length) return null;
+  return f.reduce((a, s) => a + allE(s), 0) / f.length;
+}
+
+function renderNow() {
+  const now = new Date();
+  const s = slotAt(D.e, now);
+  const box = $('now');
+  if (!s) {
+    $('nowPrice').textContent = '–';
+    $('nowTag').textContent = 'Geen prijs';
+    box.style.setProperty('--c', 'var(--mut)');
+  } else {
+    const lv = level(s);
+    box.style.setProperty('--c', 'var(--' + lv + ')');
+    $('nowPrice').textContent = eur(showE(s));
+    $('nowTag').textContent = LV[lv];
+    $('nowLabel').textContent = 'Stroom nu · ' + hh(s.t) + '–' + hh(new Date(+s.t + H)) + (S.mode === 'all' ? '' : ' · kale beursprijs');
+  }
+  const nx = slotAt(D.e, new Date(+hourStart() + H));
+  if (nx) {
+    const lv = level(nx);
+    $('nextHour').innerHTML = 'Volgend uur (' + hh(nx.t) + '): <b class="c' + lv + '">' + esc(eur(showE(nx))) + '</b> · ' + LV[lv].toLowerCase();
+  } else $('nextHour').textContent = '';
+
+  const g = slotAt(D.g, now);
+  $('gasPrice').textContent = g ? eur(showG(g)) : '–';
+  const nextDay = D.g.find(x => x.t > now && x.t.getHours() === 6);
+  let note = 'Gasdag loopt van 06:00 tot 06:00.';
+  if (nextDay && g && Math.abs(nextDay.p - g.p) > 1e-9) {
+    const diff = showG(nextDay) - showG(g);
+    note = 'Vanaf ' + dayWord(nextDay.t) + ' 06:00: ' + eur(showG(nextDay)) + ' (' + (diff > 0 ? '+' : '−') + num(Math.abs(diff), 3) + ')';
+  } else if (nextDay && g) note = 'Vanaf ' + dayWord(nextDay.t) + ' 06:00: gelijke prijs.';
+  $('gasNote').textContent = note;
+}
+
+function renderChart() {
+  const svg = $('chart');
+  const W = svg.clientWidth, Hh = svg.clientHeight;
+  if (!W || !Hh) return;
+  const today = new Date(), tom = addDays(today, 1);
+  const sl = D.e.filter(s => sameDay(s.t, today) || sameDay(s.t, tom));
+  const hasTom = sl.some(s => sameDay(s.t, tom));
+  $('chartTitle').textContent = 'Stroomprijs per uur · vandaag' + (hasTom ? ' en morgen' : ' (morgen rond 13:00 bekend)') + (S.mode === 'all' ? ' · alles inbegrepen' : ' · kale beursprijs');
+  if (!sl.length) { svg.innerHTML = ''; return; }
+  const vals = sl.map(showE);
+  const mx = Math.max(...vals, 0), mn = Math.min(...vals, 0);
+  const steps = [0.01, 0.02, 0.025, 0.05, 0.1, 0.2, 0.25, 0.5, 1];
+  let st = steps.find(x => (mx - mn) / x <= 5) || 1;
+  let top = Math.ceil(mx / st - 1e-9) * st, bot = Math.floor(mn / st + 1e-9) * st;
+  if (top - bot < st) top = bot + st;
+  const L = 58, R = 6, T = 30, B = 26, iw = W - L - R, ih = Hh - T - B;
+  const y = v => T + (top - v) / (top - bot) * ih;
+  const n = sl.length, bw = iw / n, gap = Math.min(3, bw * 0.18);
+  const hs = hourStart();
+  let o = '';
+  for (let v = bot; v <= top + 1e-9; v += st) {
+    const yy = y(v).toFixed(1);
+    o += '<line class="' + (Math.abs(v) < 1e-9 ? 'zero' : 'ax') + '" x1="' + L + '" x2="' + (W - R) + '" y1="' + yy + '" y2="' + yy + '"/>';
+    o += '<text x="' + (L - 8) + '" y="' + (+yy + 4) + '" text-anchor="end">' + esc(eur(v, st < 0.05 ? 3 : 2)) + '</text>';
+  }
+  const every = bw < 13 ? 6 : 3;
+  let curLabel = '';
+  sl.forEach((s, i) => {
+    const v = vals[i], x = L + i * bw + gap / 2, w = Math.max(1, bw - gap);
+    const y1 = y(Math.max(v, 0)), y2 = y(Math.min(v, 0));
+    const past = +s.t + H <= Date.now();
+    const cur = +s.t === +hs;
+    o += '<rect class="l' + level(s) + (past ? ' past' : '') + (cur ? ' cur' : '') + '" x="' + x.toFixed(1) + '" y="' + y1.toFixed(1) + '" width="' + w.toFixed(1) + '" height="' + Math.max(1, y2 - y1).toFixed(1) + '" rx="' + Math.min(3, w / 3).toFixed(1) + '"/>';
+    if (s.t.getHours() % every === 0) o += '<text x="' + (x + w / 2).toFixed(1) + '" y="' + (Hh - 6) + '" text-anchor="middle">' + hh(s.t).slice(0, 2) + '</text>';
+    if (i > 0 && !sameDay(s.t, sl[i - 1].t)) {
+      const dx = (L + i * bw).toFixed(1);
+      o += '<line class="zero" x1="' + dx + '" x2="' + dx + '" y1="' + (T - 22) + '" y2="' + (T + ih) + '"/>';
+      o += '<text class="day" x="' + (+dx + 6) + '" y="' + (T - 10) + '">Morgen</text>';
+    }
+    if (cur) {
+      const cx = Math.min(Math.max(x + w / 2, L + 30), W - R - 30);
+      curLabel = '<text class="lbl" x="' + cx.toFixed(1) + '" y="' + Math.max(16, y1 - 8).toFixed(1) + '" text-anchor="middle">nu ' + esc(eur(v)) + '</text>';
+    }
+  });
+  if (sameDay(sl[0].t, today)) o += '<text class="day" x="' + (L + 4) + '" y="' + (T - 10) + '">Vandaag</text>';
+  svg.setAttribute('viewBox', '0 0 ' + W + ' ' + Hh);
+  svg.innerHTML = o + curLabel;
+}
+
+function rangeTxt(b) { return hh(b.start) + '–' + hh(b.end); }
+
+function renderBest() {
+  const rows = [];
+  for (const n of [1, 2, 3]) {
+    const b = block(n);
+    if (!b) continue;
+    rows.push('<div class="row"><div><div class="k">Goedkoopste ' + n + ' uur</div><div class="t">' + rangeTxt(b) + ' <span class="mut" style="font-size:16px;font-weight:500">' + dayWord(b.start) + '</span></div></div><div class="v c' + level(b.first) + '">' + esc(eur(S.mode === 'all' ? b.avg : (b.avg - period(b.start).inkS - period(b.start).ebS) / vat())) + '</div></div>');
+  }
+  const w = block(1, true);
+  if (w) rows.push('<div class="row"><div><div class="k">Duurste uur, liever vermijden</div><div class="t">' + rangeTxt(w) + ' <span class="mut" style="font-size:16px;font-weight:500">' + dayWord(w.start) + '</span></div></div><div class="v cr">' + esc(eur(showE(w.first))) + '</div></div>');
+  $('bestRows').innerHTML = rows.join('') || '<div class="mut">Nog geen prijzen.</div>';
+}
+
+function stats(day) {
+  const sl = D.e.filter(s => sameDay(s.t, day));
+  if (!sl.length) return null;
+  let lo = sl[0], hi = sl[0], sum = 0;
+  for (const s of sl) { const v = showE(s); sum += v; if (v < showE(lo)) lo = s; if (v > showE(hi)) hi = s; }
+  return {lo, hi, avg: sum / sl.length};
+}
+function renderDay() {
+  const t = stats(new Date()), m = stats(addDays(new Date(), 1));
+  const cell = (st, k) => {
+    if (!st) return '<div class="v mut" style="font-size:16px;font-weight:400">' + (k === 'lo' ? 'na 13:00' : '') + '</div>';
+    if (k === 'avg') return '<div class="v">' + esc(eur(st.avg)) + '</div>';
+    const s = st[k];
+    return '<div class="v c' + (k === 'lo' ? 'g' : 'r') + '">' + esc(eur(showE(s))) + '<small>' + hh(s.t) + '–' + hh(new Date(+s.t + H)) + '</small></div>';
+  };
+  $('dayGrid').innerHTML =
+    '<div class="h"></div><div class="h">Vandaag</div><div class="h">Morgen</div>' +
+    '<div class="k">Laagste</div>' + cell(t, 'lo') + cell(m, 'lo') +
+    '<div class="k">Hoogste</div>' + cell(t, 'hi') + cell(m, 'hi') +
+    '<div class="k">Gemiddeld</div>' + cell(t, 'avg') + cell(m, 'avg');
+}
+
+function renderCosts() {
+  const out = ['<div class="h">Apparaat</div><div class="h">Nu starten</div><div class="h">Goedkoopst</div>'];
+  for (const d of S.devices) {
+    if (!d.n || !(d.kwh > 0)) continue;
+    const h = Math.max(1, Math.round(d.h || 1));
+    const nowAvg = fromNow(h), b = block(h);
+    const cNow = nowAvg == null ? null : nowAvg * d.kwh, cBest = b ? b.avg * d.kwh : null;
+    const save = cNow != null && cBest != null ? cNow - cBest : 0;
+    out.push('<div class="n">' + esc(d.n) + '<small>' + num(d.kwh, 1) + ' kWh in ' + h + ' uur' + (b ? ' · beste start ' + hh(b.start) + ' ' + dayWord(b.start) : '') + '</small></div>' +
+      '<div class="v">' + (cNow == null ? '–' : esc(eur(cNow, 2))) + '</div>' +
+      '<div class="v cg">' + (cBest == null ? '–' : esc(eur(cBest, 2))) + (save > 0.005 ? '<small class="small" style="display:block;font:400 13px Barlow">' + esc(eur(save, 2)) + ' goedkoper</small>' : '') + '</div>');
+  }
+  $('costGrid').innerHTML = out.join('');
+}
+
+function renderNeg() {
+  const f = future().filter(s => s.p < 0);
+  const box = $('neg');
+  if (!f.length) { box.hidden = true; return; }
+  const groups = [];
+  for (const s of f) {
+    const g = groups[groups.length - 1];
+    if (g && +s.t === +g.end) { g.end = new Date(+s.t + H); g.min = Math.min(g.min, s.p); g.minAll = Math.min(g.minAll, allE(s)); }
+    else groups.push({start: s.t, end: new Date(+s.t + H), min: s.p, minAll: allE(s)});
+  }
+  const txt = groups.slice(0, 3).map(g => dayWord(g.start) + ' ' + hh(g.start) + '–' + hh(g.end)).join(', ');
+  const m = groups.reduce((a, g) => Math.min(a, g.minAll), Infinity);
+  box.innerHTML = '<b>Negatieve stroomprijs</b><span>' + esc(txt) + '. Laagste prijs voor jou, alles inbegrepen: <b style="font-size:18px">' + esc(eur(m)) + '</b> per kWh. Goed moment voor wassen, drogen of laden.</span>';
+  box.hidden = false;
+}
+
+function renderFooter() {
+  const p = period(new Date());
+  const fixed = p.vastS + p.vastG + p.netS + p.netG - p.verm / 12;
+  $('fixed').textContent = 'Vaste kosten ≈ ' + eur(fixed, 2) + ' per maand (levering en netbeheer, min belastingkorting)' + (S.voorschot > 0 ? ' · voorschot ' + eur(S.voorschot, 0) : '') + ' · bron: EnergyZero (EPEX en TTF day-ahead)';
+}
+
+function renderStatus() {
+  const st = $('status');
+  if (!D.at) { st.textContent = failed ? 'Geen verbinding, probeert het opnieuw…' : 'Prijzen laden…'; st.className = failed ? 'err' : ''; return; }
+  const t = new Date(D.at);
+  st.textContent = (failed ? 'Geen verbinding · laatste gegevens van ' : 'Bijgewerkt ') + (sameDay(t, new Date()) ? '' : t.toLocaleDateString('nl-NL', {day: 'numeric', month: 'short'}) + ' ') + pad(t.getHours()) + ':' + pad(t.getMinutes());
+  st.className = failed ? 'err' : '';
+}
+
+function render() {
+  for (const k in LCACHE) delete LCACHE[k];
+  renderNow(); renderChart(); renderBest(); renderDay(); renderCosts(); renderNeg(); renderFooter(); renderStatus();
+}
+
+/* klok, nachtstand, verversen */
+let lastHour = -1, undimUntil = 0;
+function isNight(n) { const h = n.getHours(); return S.night && (h >= 23 || h < 7) && Date.now() > undimUntil; }
+function tick() {
+  const n = new Date();
+  $('clock').textContent = pad(n.getHours()) + ':' + pad(n.getMinutes());
+  $('date').textContent = n.toLocaleDateString('nl-NL', {weekday: 'long', day: 'numeric', month: 'long'});
+  document.body.classList.toggle('night', isNight(n));
+  if (n.getHours() !== lastHour) { lastHour = n.getHours(); render(); }
+  const age = Date.now() - D.at;
+  const hasTom = D.e.some(s => sameDay(s.t, addDays(n, 1)));
+  const want = !D.at || age > H || !sameDay(new Date(D.at), n) || (n.getHours() >= 13 && !hasTom && age > 10 * 60e3);
+  if (want && Date.now() - lastTry > 2 * 60e3) refresh();
+  if (n.getHours() === 3 && n.getMinutes() < 2 && performance.now() > 2 * H) location.reload();
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { lastTry = 0; tick(); if (wantWake) wake(); } });
+document.body.addEventListener('click', () => { if (document.body.classList.contains('night')) { undimUntil = Date.now() + 2 * 60e3; tick(); } });
+new ResizeObserver(renderChart).observe($('chart'));
+
+/* scherm aan houden */
+let wantWake = false, wl = null;
+async function wake() {
+  try { wl = await navigator.wakeLock.request('screen'); $('wakeBtn').textContent = 'Scherm blijft aan'; }
+  catch (e) { $('wakeBtn').textContent = 'Lukt niet: zet Automatisch vergrendelen op Nooit'; }
+}
+if ('wakeLock' in navigator) {
+  $('wakeBtn').hidden = false;
+  $('wakeBtn').addEventListener('click', () => { wantWake = true; wake(); });
+}
+
+/* instellingen */
+function buildForm() {
+  const ps = S.periods;
+  let h = '<h3>Instellingen</h3><div class="small">Bedragen inclusief btw. Wordt alleen op dit apparaat bewaard.</div>';
+  h += '<h4>Prijzen tonen</h4><div class="seg">' +
+    '<label><input type="radio" name="mode" value="all"' + (S.mode === 'all' ? ' checked' : '') + '>Alles inbegrepen (wat je echt betaalt)</label>' +
+    '<label><input type="radio" name="mode" value="kaal"' + (S.mode === 'kaal' ? ' checked' : '') + '>Kale beursprijs, zonder btw en belasting</label></div>';
+  h += '<h4>Tarieven</h4><div style="overflow-x:auto"><table class="tt"><thead><tr><th></th>' + ps.map(p => '<th>' + esc(p.label) + '</th>').join('') + '</tr></thead><tbody>';
+  for (const [k, lab, unit, d] of FIELDS) {
+    h += '<tr><td>' + esc(lab) + ' <span class="small">' + unit + '</span></td>' + ps.map((p, i) => '<td><input id="f-' + k + '-' + i + '" inputmode="decimal" value="' + esc(num(p[k], d)) + '"></td>').join('') + '</tr>';
+  }
+  h += '</tbody></table></div><div class="small" style="margin-top:6px">De energiebelasting voor 2027 is voorlopig. Netbeheer en belastingkorting voor 2027 zijn nog niet bekend: pas ze aan zodra je ze weet.</div>';
+  h += '<h4>Apparaten</h4><div class="dv"><div class="h">Naam</div><div class="h">kWh per keer</div><div class="h">Uren</div>' +
+    S.devices.map((d, i) => '<input id="d-n-' + i + '" value="' + esc(d.n) + '"><input id="d-k-' + i + '" inputmode="decimal" value="' + esc(num(d.kwh, 1)) + '"><input id="d-h-' + i + '" inputmode="numeric" value="' + esc(d.h) + '">').join('') + '</div>';
+  h += '<h4>Overig</h4><div class="dv" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr)"><div>Voorschot per maand (€)</div><input id="o-vs" inputmode="decimal" value="' + esc(num(S.voorschot, 0)) + '"></div>';
+  h += '<div class="seg" style="margin-top:10px"><label><input type="checkbox" id="o-night"' + (S.night ? ' checked' : '') + '>Scherm dimmen van 23:00 tot 07:00</label></div>';
+  h += '<div class="acts"><button type="button" class="pri" id="sSave">Opslaan</button><button type="button" id="sClose">Sluiten</button><button type="button" id="sReset" style="margin-left:auto">Standaardwaarden</button></div>';
+  $('setForm').innerHTML = h;
+  $('sSave').onclick = () => {
+    const m = $('setForm').querySelector('input[name=mode]:checked');
+    S.mode = m ? m.value : 'all';
+    S.periods.forEach((p, i) => { for (const [k] of FIELDS) { const v = parse($('f-' + k + '-' + i).value); if (v != null) p[k] = v; } });
+    S.devices.forEach((d, i) => {
+      d.n = $('d-n-' + i).value.trim();
+      const k = parse($('d-k-' + i).value); if (k != null) d.kwh = k;
+      const u = parse($('d-h-' + i).value); if (u != null) d.h = Math.min(6, Math.max(1, Math.round(u)));
+    });
+    const vs = parse($('o-vs').value); if (vs != null) S.voorschot = vs;
+    S.night = $('o-night').checked;
+    saveSettings(); $('dlg').close(); render(); tick();
+  };
+  $('sClose').onclick = () => $('dlg').close();
+  $('sReset').onclick = () => { S = clone(DEF); saveSettings(); buildForm(); render(); };
+}
+$('setBtn').addEventListener('click', e => { e.stopPropagation(); buildForm(); $('dlg').showModal(); });
+
+render();
+tick();
+refresh();
+setInterval(tick, 20e3);
+}
+</script>
+</body>
+</html>
